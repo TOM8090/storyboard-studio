@@ -340,6 +340,34 @@ table.sheet td.line { color: var(--accent-2); min-width: 120px; }
 table.sheet tr:hover td { background: var(--accent-soft); }
 table.sheet td.dur { color: var(--accent-2); white-space: nowrap; }
 
+/* ===== 总览墙 ===== */
+.board {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+}
+.tile {
+  position: relative; text-align: left; cursor: pointer; font-family: inherit;
+  padding: 10px 11px 11px; border-radius: 11px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  display: flex; flex-direction: column; gap: 6px; min-height: 104px;
+  transition: .16s;
+}
+.tile:hover { border-color: var(--accent); transform: translateY(-1px); }
+.tile .t-top { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); }
+.tile .t-no { color: var(--accent); font-family: "SF Mono", Consolas, monospace; font-weight: 600; }
+.tile .t-desc {
+  font-size: 12px; line-height: 1.5; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tile .t-line { font-size: 11.5px; color: var(--accent-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .t-bar { margin-top: auto; height: 3px; border-radius: 2px; background: var(--border-soft); overflow: hidden; }
+.tile .t-bar i { display: block; height: 100%; background: var(--accent); }
+
+/* ===== 拖拽排序 ===== */
+.shot-head { cursor: grab; }
+.shot.dragging { opacity: .45; }
+.shot.drop-target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
 @media (max-width: 900px) {
   main { grid-template-columns: 1fr; padding: 16px 14px 50px; }
   aside { position: static; max-height: none; }
@@ -449,6 +477,7 @@ table.sheet td.dur { color: var(--accent-2); white-space: nowrap; }
     <div class="stage-bar">
       <div class="seg" id="view-seg">
         <button data-view="cards" class="on">分镜卡片</button>
+        <button data-view="board">总览墙</button>
         <button data-view="table">镜头表</button>
       </div>
       <span class="spacer"></span>
@@ -458,6 +487,7 @@ table.sheet td.dur { color: var(--accent-2); white-space: nowrap; }
     <div class="ep-head" id="ep-head"></div>
     <div class="list" id="list"></div>
     <div id="table-view" style="display:none"></div>
+    <div id="board-view" style="display:none"></div>
   </section>
 </main>
 
@@ -995,7 +1025,7 @@ function shotHTML(s, i, total) {
   var no = "E" + (S.activeEp + 1) + "-" + String(i + 1).padStart(2, "0");
   return '' +
   '<article class="shot" data-i="' + i + '">' +
-    '<div class="shot-head">' +
+    '<div class="shot-head" draggable="true" title="按住拖动可排序">' +
       '<span class="no">' + no + '</span>' +
       '<span class="tag">' + esc(s.size) + '</span>' +
       '<span class="tag">' + esc(s.move) + '</span>' +
@@ -1052,11 +1082,13 @@ function renderList() {
   if (!ep) {
     $("#list").innerHTML = '<div class="empty"><strong>还没有分镜</strong>设置好左侧参数，点击「生成分镜」，或粘贴剧本按剧本解析</div>';
     $("#table-view").innerHTML = "";
+    $("#board-view").innerHTML = "";
     return;
   }
   $("#list").innerHTML = ep.shots.map(function (s, i) { return shotHTML(s, i, ep.shots.length); }).join("");
   $("#list").querySelectorAll("textarea").forEach(grow);
   renderTable();
+  renderBoard();
   applyView();
 }
 
@@ -1068,6 +1100,23 @@ function armConfirm(key) {
   toast("再点一次，确认覆盖当前镜头");
   setTimeout(function () { if (armed.key === key) armed.key = ""; }, 5000);
   return false;
+}
+
+function renderBoard() {
+  var ep = S.episodes[S.activeEp];
+  var box = $("#board-view");
+  if (!ep) { box.innerHTML = ""; return; }
+  var maxDur = Math.max.apply(null, ep.shots.map(function (s) { return s.dur; }).concat([1]));
+  box.innerHTML = '<div class="board">' + ep.shots.map(function (s, i) {
+    var w = Math.max(12, Math.round((s.dur / maxDur) * 100));
+    return '<button class="tile" data-i="' + i + '">' +
+      '<span class="t-top"><span class="t-no">E' + (S.activeEp + 1) + '-' + String(i + 1).padStart(2, "0") + '</span>' +
+        '<span>' + esc(s.size) + '</span><span>' + esc(s.move) + '</span></span>' +
+      '<span class="t-desc">' + esc(s.desc) + '</span>' +
+      '<span class="t-line">' + esc(s.line || "—") + '</span>' +
+      '<span class="t-bar"><i style="width:' + w + '%"></i></span>' +
+    '</button>';
+  }).join("") + '</div>';
 }
 
 var repromptTimer = null;
@@ -1089,9 +1138,10 @@ function scheduleReprompt(card, shot) {
   }, 700);
 }
 
-function applyView() {  var cards = S.view !== "table";
-  $("#list").style.display = cards ? "" : "none";
-  $("#table-view").style.display = cards ? "none" : "";
+function applyView() {
+  $("#list").style.display = S.view === "cards" ? "" : "none";
+  $("#table-view").style.display = S.view === "table" ? "" : "none";
+  $("#board-view").style.display = S.view === "board" ? "" : "none";
   document.querySelectorAll("#view-seg button").forEach(function (b) {
     b.classList.toggle("on", b.dataset.view === S.view);
   });
@@ -1243,7 +1293,7 @@ function boot() {
         S.settings = Object.assign(S.settings, data.settings);
         S.episodes = Array.isArray(data.episodes) ? data.episodes : [];
         S.activeEp = Math.min(Math.max(0, data.activeEp || 0), Math.max(0, S.episodes.length - 1));
-        S.view = data.view === "table" ? "table" : "cards";
+        S.view = (data.view === "table" || data.view === "board") ? data.view : "cards";
       }
     } catch (e) {}
   }
@@ -1384,7 +1434,63 @@ function boot() {
       S.view = b.dataset.view;
       save(); applyView();
       if (S.view === "table") renderTable();
+      if (S.view === "board") renderBoard();
     });
+  });
+
+  // 总览墙：点缩略块跳到对应分镜卡片
+  $("#board-view").addEventListener("click", function (e) {
+    var tile = e.target.closest(".tile");
+    if (!tile) return;
+    var i = parseInt(tile.dataset.i, 10);
+    S.view = "cards";
+    save(); applyView();
+    var card = $("#list").querySelector('.shot[data-i="' + i + '"]');
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.style.borderColor = "var(--accent)";
+      setTimeout(function () { card.style.borderColor = ""; }, 1200);
+    }
+  });
+
+  // 拖拽排序
+  var dragFrom = -1;
+  $("#list").addEventListener("dragstart", function (e) {
+    var head = e.target.closest(".shot-head");
+    if (!head) return;
+    var card = head.closest(".shot");
+    dragFrom = parseInt(card.dataset.i, 10);
+    card.classList.add("dragging");
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(dragFrom)); }
+  });
+  $("#list").addEventListener("dragend", function (e) {
+    var card = e.target.closest(".shot");
+    if (card) card.classList.remove("dragging");
+    $("#list").querySelectorAll(".drop-target").forEach(function (n) { n.classList.remove("drop-target"); });
+  });
+  $("#list").addEventListener("dragover", function (e) {
+    if (dragFrom < 0) return;
+    var card = e.target.closest(".shot");
+    if (!card) return;
+    e.preventDefault();
+    if (!card.classList.contains("drop-target")) {
+      $("#list").querySelectorAll(".drop-target").forEach(function (n) { n.classList.remove("drop-target"); });
+      card.classList.add("drop-target");
+    }
+  });
+  $("#list").addEventListener("drop", function (e) {
+    if (dragFrom < 0) return;
+    var card = e.target.closest(".shot");
+    if (!card) return;
+    e.preventDefault();
+    var to = parseInt(card.dataset.i, 10);
+    var ep = S.episodes[S.activeEp];
+    if (to !== dragFrom && ep && ep.shots[dragFrom]) {
+      ep.shots.splice(to, 0, ep.shots.splice(dragFrom, 1)[0]);
+      save(); renderAll();
+      toast("已移动到第 " + (to + 1) + " 位");
+    }
+    dragFrom = -1;
   });
 
   // 复制本集提示词
