@@ -277,6 +277,69 @@ details.prompt[open] summary::before { content: "▾ "; }
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+/* ===== 剧本解析 ===== */
+.script-box { margin-top: 4px; }
+.script-box textarea {
+  min-height: 88px; font-size: 12.5px; line-height: 1.6;
+  background: var(--field);
+}
+.tip {
+  font-size: 11px; color: var(--dim); line-height: 1.55;
+  margin: 6px 0 8px; padding-left: 2px;
+}
+.ghost.alt { color: var(--accent); border-color: var(--border); }
+.ghost.alt:hover { background: var(--accent-soft); }
+
+/* ===== 视图切换 ===== */
+.stage-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.seg {
+  display: inline-flex; padding: 2px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--card);
+}
+.seg button {
+  padding: 4px 11px; font-size: 12px; font-family: inherit; cursor: pointer;
+  color: var(--muted); background: transparent; border: none; border-radius: 7px;
+  transition: .16s;
+}
+.seg button.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+/* ===== 镜头小操作 ===== */
+.shot-tools { display: inline-flex; gap: 4px; }
+.icon-mini {
+  width: 24px; height: 24px; display: grid; place-items: center;
+  font-size: 12px; line-height: 1; cursor: pointer; font-family: inherit;
+  color: var(--dim); background: transparent;
+  border: 1px solid var(--border-soft); border-radius: 6px;
+  transition: .14s;
+}
+.icon-mini:hover { color: var(--accent); border-color: var(--accent); }
+.icon-mini.danger:hover { color: #ef6b6b; border-color: #ef6b6b; }
+.icon-mini:disabled { opacity: .3; cursor: not-allowed; }
+
+/* ===== 表格视图 ===== */
+.tablewrap {
+  border: 1px solid var(--border); border-radius: 12px; overflow: auto;
+  background: var(--card);
+}
+table.sheet { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.sheet th, table.sheet td {
+  padding: 8px 10px; text-align: left; vertical-align: top;
+  border-bottom: 1px solid var(--border-soft);
+}
+table.sheet th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--card-2); color: var(--dim);
+  font-weight: 600; font-size: 11.5px; letter-spacing: .5px; white-space: nowrap;
+}
+table.sheet td.no { color: var(--accent); font-family: "SF Mono", Consolas, monospace; white-space: nowrap; }
+table.sheet td.desc { min-width: 220px; color: var(--text); }
+table.sheet td.line { color: var(--accent-2); min-width: 120px; }
+table.sheet tr:hover td { background: var(--accent-soft); }
+table.sheet td.dur { color: var(--accent-2); white-space: nowrap; }
+
 @media (max-width: 900px) {
   main { grid-template-columns: 1fr; padding: 16px 14px 50px; }
   aside { position: static; max-height: none; }
@@ -362,6 +425,14 @@ details.prompt[open] summary::before { content: "▾ "; }
     <button class="primary" id="btn-gen">生成分镜</button>
 
     <div class="divider"></div>
+    <div class="sec-label">按剧本生成</div>
+    <div class="script-box">
+      <textarea id="f-script" rows="4" spellcheck="false" placeholder="第一场 夜 内 老公寓客厅&#10;雨声很大。林晚推门进来。&#10;林晚：「你到底想怎么样？」&#10;陈砚把照片摔在桌上。&#10;&#10;第二场 夜 外 天台&#10;她一个人站着，远处霓虹在闪。"></textarea>
+      <div class="tip">每行一个镜头；引号里的内容会识别为台词，其余是动作。用「第X场 / 场景：」分行，用「第X集」分集。</div>
+      <button class="ghost wide alt" id="btn-script">解析剧本 → 生成分镜</button>
+    </div>
+
+    <div class="divider"></div>
     <div class="sec-label">导出 / 导入</div>
     <div class="export-grid">
       <button class="ghost" data-export="md">导出分镜表 .md</button>
@@ -375,9 +446,18 @@ details.prompt[open] summary::before { content: "▾ "; }
 
   <!-- ===== 分镜舞台 ===== -->
   <section class="stage">
+    <div class="stage-bar">
+      <div class="seg" id="view-seg">
+        <button data-view="cards" class="on">分镜卡片</button>
+        <button data-view="table">镜头表</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="ghost" id="btn-copy-ep" style="padding:6px 12px">复制本集提示词</button>
+    </div>
     <div class="tabs" id="tabs"></div>
     <div class="ep-head" id="ep-head"></div>
     <div class="list" id="list"></div>
+    <div id="table-view" style="display:none"></div>
   </section>
 </main>
 
@@ -611,7 +691,8 @@ var S = {
     theme: "dark"
   },
   episodes: [],
-  activeEp: 0
+  activeEp: 0,
+  view: "cards"
 };
 var autoSeeded = false;
 
@@ -671,6 +752,10 @@ function makeShot(cfg, genre, beat, ep, idx, salt, ctx) {
   var style = STYLES[cfg.style] || STYLES["写实电影感"];
   var sceneEn = genre.scenesEn[si % genre.scenesEn.length];
 
+  var castZh = cast.length
+    ? cast.map(function (c) { return c.full; }).join("；") + "（各镜头外观保持一致）"
+    : "";
+
   var dur = cfg.dur;
   if (beat === "高潮") dur = Math.max(2, cfg.dur - 1);
   if (beat === "收尾") dur = cfg.dur + 1;
@@ -686,7 +771,7 @@ function makeShot(cfg, genre, beat, ep, idx, salt, ctx) {
   }
 
   var pzh = style.zh + "，" + ratio.zh + "，" + size + "，" + move + "。画面内容：" + desc +
-    "。场景：" + s1 + "。光影：" + light + "，" + genre.tone +
+    "。场景：" + s1 + (castZh ? "。人物：" + castZh : "") + "。光影：" + light + "，" + genre.tone +
     "。要求：电影级质感，人物五官稳定、服装与场景连续，无文字水印，细节丰富。";
 
   var pen = "cinematic film still, " + style.en + ", " + SIZES[size] + ", " + MOVES[move] +
@@ -698,7 +783,7 @@ function makeShot(cfg, genre, beat, ep, idx, salt, ctx) {
   return {
     beat: beat, size: size, move: move, dur: dur,
     desc: desc, line: line, pzh: pzh, pen: pen, v: salt || 0,
-    actIdx: actIdx, lineIdx: lineIdx, sceneIdx: si
+    actIdx: actIdx, lineIdx: lineIdx, sceneIdx: si, scene: s1
   };
 }
 
@@ -722,7 +807,133 @@ function buildEpisodes(cfg) {
   return eps;
 }
 
-/* ---------- 读配置 ---------- */
+/* ---------- 剧本解析 ---------- */
+
+var QUOTE_RE = /[「『"“]([^」』"”]{1,80})[」』"”]/;
+
+function parseScript(text) {
+  var lines = String(text || "").split(/\r?\n/);
+  var episodes = [];
+  var curEp = { items: [] };
+  episodes.push(curEp);
+  var scene = "";
+
+  lines.forEach(function (raw) {
+    var l = raw.trim();
+    if (!l) return;
+
+    // 分集：「第2集」「第二集」
+    var mEp = l.match(/^第\s*[一二三四五六七八九十百\d]+\s*集[\s：:·.、-]*/);
+    if (mEp && l.length <= 24) {
+      if (curEp.items.length) { curEp = { items: [] }; episodes.push(curEp); }
+      return;
+    }
+
+    // 场次：「第一场 夜 内 客厅」「场景：天台」「INT. ROOM」
+    var mSc = l.match(/^(?:第\s*[一二三四五六七八九十百\d]+\s*(?:场|幕)|场景|内景|外景|INT\.|EXT\.)/i);
+    if (mSc && l.length <= 42 && !QUOTE_RE.test(l)) {
+      var raw = l
+        .replace(/^第\s*[一二三四五六七八九十百\d]+\s*(?:场|幕)\s*[:：、.]?\s*/, "")
+        .replace(/^(?:场景|内景|外景)\s*[:：]?\s*/, "")
+        .replace(/^(?:INT\.|EXT\.)\s*/i, "")
+        .trim();
+
+      var tm = "";
+      var mT = raw.match(/^(深夜|清晨|凌晨|黄昏|傍晚|白天|夜|日|晨)\s*[·,，]?\s*/);
+      if (mT) { tm = mT[1]; raw = raw.slice(mT[0].length); }
+
+      var io = "";
+      var mI = raw.match(/^(内景|外景|内|外)\s*[·,，]?\s*/);
+      if (mI) { io = mI[1].replace("景", ""); raw = raw.slice(mI[0].length); }
+
+      var place = raw.trim() || l.trim();
+      var tags = [tm, io ? io + "景" : ""].filter(Boolean).join("·");
+      scene = place + (tags ? "（" + tags + "）" : "");
+      return;
+    }
+
+    var lineText = "";
+    var actionText = l;
+
+    // 「角色：台词」
+    var mD = l.match(/^([^：:「」"“”]{1,8})[：:]\s*[「『"“]([^」』"”]+)[」』"”]/);
+    if (mD) {
+      lineText = "「" + mD[2].trim() + "」";
+      actionText = mD[1].trim() + "开口说话";
+    } else {
+      var qm = l.match(QUOTE_RE);
+      if (qm) {
+        lineText = qm[0];
+        var rest = l.replace(QUOTE_RE, "").replace(/[：:，,、。！？\s]+$/, "").trim();
+        actionText = rest || "人物开口说话";
+      }
+    }
+
+    curEp.items.push({
+      scene: scene || "未指定场景",
+      desc: actionText,
+      line: lineText
+    });
+  });
+
+  return episodes.filter(function (e) { return e.items.length; });
+}
+
+function promptsFor(cfg, genre, size, move, descZh, sceneZh, seed) {
+  var style = STYLES[cfg.style] || STYLES["写实电影感"];
+  var ratio = ratioParts(cfg.ratio);
+  var light = pick(genre.light, seed >>> 9);
+  var cast = parseCast(cfg.cast);
+  var castZh = cast.length
+    ? cast.map(function (c) { return c.full; }).join("；") + "（各镜头外观保持一致）"
+    : "";
+
+  var pzh = style.zh + "，" + ratio.zh + "，" + size + "，" + move + "。画面内容：" + descZh +
+    "。场景：" + sceneZh + (castZh ? "。人物：" + castZh : "") +
+    "。光影：" + light + "，" + genre.tone +
+    "。要求：电影级质感，人物五官稳定、服装与场景连续，无文字水印，细节丰富。";
+
+  var pen = "cinematic film still, " + style.en + ", " + SIZES[size] + ", " + MOVES[move] +
+    ". Scene: " + descZh + ". Location: " + sceneZh + ". Lighting: " + genre.lightEn +
+    ". Mood: " + genre.moodEn + ". " + ratio.en +
+    ". Ultra detailed, natural skin texture, 35mm film grain, shallow depth of field" +
+    ". --no text, watermark, logo, extra fingers, deformed hands, distorted face, low quality, jpeg artifacts";
+
+  return { pzh: pzh, pen: pen };
+}
+
+function buildFromScript(cfg, scriptText) {
+  var genre = GENRES[cfg.genre] || GENRES["都市情感"];
+  var parsed = parseScript(scriptText);
+  if (!parsed.length) return [];
+
+  return parsed.map(function (ep, ei) {
+    var n = ep.items.length;
+    return {
+      shots: ep.items.map(function (item, i) {
+        var p = n === 1 ? 0.5 : i / (n - 1);
+        var beat = beatOf(p);
+        var seed = hash(cfg.title + "|script|" + ei + "|" + i + "|" + item.desc);
+        var size = pick(SIZE_BY_BEAT[beat], seed);
+        var move = pick(MOVE_BY_BEAT[beat], seed >>> 3);
+        var sceneName = item.scene;
+        var pr = promptsFor(cfg, genre, size, move, item.desc, sceneName, seed);
+
+        var dur = cfg.dur;
+        if (item.line) dur = clamp(Math.round(item.line.length / 3.2), 3, 8);
+        if (beat === "收尾") dur = cfg.dur + 1;
+
+        return {
+          beat: beat, size: size, move: move, dur: dur,
+          desc: item.desc, line: item.line,
+          pzh: pr.pzh, pen: pr.pen,
+          v: 0, actIdx: -1, lineIdx: -1, sceneIdx: i, scene: sceneName, fromScript: true
+        };
+      })
+    };
+  });
+}
+
 
 function readSettings() {
   return {
@@ -780,7 +991,7 @@ function renderHead() {
     ep.shots.length + ' 镜 · ' + fmtTime(t) + '</span>';
 }
 
-function shotHTML(s, i) {
+function shotHTML(s, i, total) {
   var no = "E" + (S.activeEp + 1) + "-" + String(i + 1).padStart(2, "0");
   return '' +
   '<article class="shot" data-i="' + i + '">' +
@@ -790,6 +1001,13 @@ function shotHTML(s, i) {
       '<span class="tag">' + esc(s.move) + '</span>' +
       '<span class="tag dur">' + s.dur + 's</span>' +
       '<span class="spacer"></span>' +
+      '<span class="shot-tools">' +
+        '<button class="icon-mini" data-act="up" title="上移"' + (i === 0 ? " disabled" : "") + '>↑</button>' +
+        '<button class="icon-mini" data-act="down" title="下移"' + (i >= total - 1 ? " disabled" : "") + '>↓</button>' +
+        '<button class="icon-mini" data-act="dup" title="复制本镜">⧉</button>' +
+        '<button class="icon-mini" data-act="insert" title="在后面插入空镜">＋</button>' +
+        '<button class="icon-mini danger" data-act="del" title="删除本镜">✕</button>' +
+      '</span>' +
       '<button class="mini" data-act="reroll">换一条</button>' +
     '</div>' +
     '<textarea class="desc" rows="1" spellcheck="false">' + esc(s.desc) + '</textarea>' +
@@ -809,14 +1027,74 @@ function shotHTML(s, i) {
   '</article>';
 }
 
+function renderTable() {
+  var ep = S.episodes[S.activeEp];
+  var box = $("#table-view");
+  if (!ep) { box.innerHTML = ""; return; }
+  var rows = ep.shots.map(function (s, i) {
+    return '<tr data-i="' + i + '">' +
+      '<td class="no">E' + (S.activeEp + 1) + '-' + String(i + 1).padStart(2, "0") + '</td>' +
+      '<td>' + esc(s.beat) + '</td>' +
+      '<td>' + esc(s.size) + '</td>' +
+      '<td>' + esc(s.move) + '</td>' +
+      '<td class="dur">' + s.dur + 's</td>' +
+      '<td class="desc">' + esc(s.desc) + '</td>' +
+      '<td class="line">' + esc(s.line || "—") + '</td>' +
+    '</tr>';
+  }).join("");
+  box.innerHTML = '<div class="tablewrap"><table class="sheet"><thead><tr>' +
+    '<th>镜号</th><th>节拍</th><th>景别</th><th>运镜</th><th>时长</th><th>画面</th><th>台词</th>' +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
 function renderList() {
   var ep = S.episodes[S.activeEp];
   if (!ep) {
-    $("#list").innerHTML = '<div class="empty"><strong>还没有分镜</strong>设置好左侧参数，点击「生成分镜」</div>';
+    $("#list").innerHTML = '<div class="empty"><strong>还没有分镜</strong>设置好左侧参数，点击「生成分镜」，或粘贴剧本按剧本解析</div>';
+    $("#table-view").innerHTML = "";
     return;
   }
-  $("#list").innerHTML = ep.shots.map(shotHTML).join("");
+  $("#list").innerHTML = ep.shots.map(function (s, i) { return shotHTML(s, i, ep.shots.length); }).join("");
   $("#list").querySelectorAll("textarea").forEach(grow);
+  renderTable();
+  applyView();
+}
+
+var armed = { key: "", at: 0 };
+function armConfirm(key) {
+  var now = Date.now();
+  if (armed.key === key && now - armed.at < 5000) { armed.key = ""; return true; }
+  armed.key = key; armed.at = now;
+  toast("再点一次，确认覆盖当前镜头");
+  setTimeout(function () { if (armed.key === key) armed.key = ""; }, 5000);
+  return false;
+}
+
+var repromptTimer = null;
+function scheduleReprompt(card, shot) {
+  if (shot.promptLocked) return;
+  clearTimeout(repromptTimer);
+  repromptTimer = setTimeout(function () {
+    var cfg = readSettings();
+    var genre = GENRES[cfg.genre] || GENRES["都市情感"];
+    var seed = hash(cfg.title + "|edit|" + shot.desc + "|" + shot.size + "|" + shot.move);
+    var pr = promptsFor(cfg, genre, shot.size, shot.move, shot.desc, shot.scene || "未指定场景", seed);
+    shot.pzh = pr.pzh;
+    shot.pen = pr.pen;
+    var a = card.querySelector("textarea.pzh");
+    var b = card.querySelector("textarea.pen");
+    if (a) a.value = pr.pzh;
+    if (b) b.value = pr.pen;
+    save();
+  }, 700);
+}
+
+function applyView() {  var cards = S.view !== "table";
+  $("#list").style.display = cards ? "" : "none";
+  $("#table-view").style.display = cards ? "none" : "";
+  document.querySelectorAll("#view-seg button").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.view === S.view);
+  });
 }
 
 function grow(el) {
@@ -836,7 +1114,7 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(function () {
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify({ settings: S.settings, episodes: S.episodes, activeEp: S.activeEp }));
+      localStorage.setItem(LS_KEY, JSON.stringify({ settings: S.settings, episodes: S.episodes, activeEp: S.activeEp, view: S.view }));
     } catch (e) { /* 容量溢出时忽略 */ }
   }, 350);
 }
@@ -965,6 +1243,7 @@ function boot() {
         S.settings = Object.assign(S.settings, data.settings);
         S.episodes = Array.isArray(data.episodes) ? data.episodes : [];
         S.activeEp = Math.min(Math.max(0, data.activeEp || 0), Math.max(0, S.episodes.length - 1));
+        S.view = data.view === "table" ? "table" : "cards";
       }
     } catch (e) {}
   }
@@ -977,7 +1256,7 @@ function boot() {
   renderAll();
 
   $("#btn-gen").addEventListener("click", function () {
-    if (S.episodes.length && !autoSeeded && !confirm("重新生成会覆盖当前所有镜头的手工修改，继续吗？")) return;
+    if (S.episodes.length && !autoSeeded && !armConfirm("gen")) return;
     autoSeeded = false;
     generate();
   });
@@ -1018,10 +1297,13 @@ function boot() {
     if (!card) return;
     var i = parseInt(card.dataset.i, 10);
     var shot = S.episodes[S.activeEp].shots[i];
-    if (e.target.classList.contains("desc")) shot.desc = e.target.value;
+    if (e.target.classList.contains("desc")) {
+      shot.desc = e.target.value;
+      scheduleReprompt(card, shot);
+    }
     else if (e.target.classList.contains("line")) shot.line = e.target.value;
-    else if (e.target.classList.contains("pzh")) shot.pzh = e.target.value;
-    else if (e.target.classList.contains("pen")) shot.pen = e.target.value;
+    else if (e.target.classList.contains("pzh")) { shot.pzh = e.target.value; shot.promptLocked = true; }
+    else if (e.target.classList.contains("pen")) { shot.pen = e.target.value; shot.promptLocked = true; }
     grow(e.target);
     save();
   });
@@ -1030,22 +1312,62 @@ function boot() {
     var card = e.target.closest(".shot");
     if (!card) return;
     var i = parseInt(card.dataset.i, 10);
-    var shot = S.episodes[S.activeEp].shots[i];
+    var ep = S.episodes[S.activeEp];
+    var shot = ep.shots[i];
+    if (!shot) return;
 
-    if (e.target.dataset.act === "reroll") {
+    var act = e.target.dataset.act;
+
+    if (act === "reroll") {
       var cfg = readSettings();
       var genre = GENRES[cfg.genre] || GENRES["都市情感"];
-      var shots = S.episodes[S.activeEp].shots;
+      var shots = ep.shots;
       var ctx = {
         prevAct: i > 0 ? shots[i - 1].actIdx : -1,
         lineSeq: shots.slice(0, i).filter(function (s) { return s.lineIdx >= 0; }).length,
         sceneIdx: shot.sceneIdx
       };
       var next = makeShot(cfg, genre, shot.beat, S.activeEp + 1, i, (shot.v || 0) + 1, ctx);
-      S.episodes[S.activeEp].shots[i] = next;
-      card.outerHTML = shotHTML(next, i);
+      ep.shots[i] = next;
+      card.outerHTML = shotHTML(next, i, ep.shots.length);
       $("#list").querySelectorAll("textarea").forEach(grow);
       save();
+      return;
+    }
+
+    if (act === "up" && i > 0) {
+      ep.shots.splice(i - 1, 0, ep.shots.splice(i, 1)[0]);
+      save(); renderAll();
+      return;
+    }
+    if (act === "down" && i < ep.shots.length - 1) {
+      ep.shots.splice(i + 1, 0, ep.shots.splice(i, 1)[0]);
+      save(); renderAll();
+      return;
+    }
+    if (act === "dup") {
+      var copy = JSON.parse(JSON.stringify(shot));
+      ep.shots.splice(i + 1, 0, copy);
+      save(); renderAll();
+      toast("已复制该镜头");
+      return;
+    }
+    if (act === "insert") {
+      var blank = {
+        beat: shot.beat, size: shot.size, move: shot.move, dur: S.settings.dur,
+        desc: "（空镜，双击编辑画面）", line: "", pzh: "", pen: "",
+        v: 0, actIdx: -1, lineIdx: -1, sceneIdx: shot.sceneIdx, fromScript: true
+      };
+      ep.shots.splice(i + 1, 0, blank);
+      save(); renderAll();
+      toast("已插入空镜");
+      return;
+    }
+    if (act === "del") {
+      if (ep.shots.length <= 1) { toast("至少保留一个镜头"); return; }
+      ep.shots.splice(i, 1);
+      save(); renderAll();
+      toast("已删除");
       return;
     }
 
@@ -1054,6 +1376,43 @@ function boot() {
       var text = kind === "pzh" ? shot.pzh : shot.pen;
       copyText(text).then(function () { toast(kind === "pzh" ? "中文提示词已复制" : "English prompt copied"); });
     }
+  });
+
+  // 视图切换
+  document.querySelectorAll("#view-seg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      S.view = b.dataset.view;
+      save(); applyView();
+      if (S.view === "table") renderTable();
+    });
+  });
+
+  // 复制本集提示词
+  $("#btn-copy-ep").addEventListener("click", function () {
+    var ep = S.episodes[S.activeEp];
+    if (!ep) return;
+    var out = ["# 《" + S.settings.title + "》第 " + (S.activeEp + 1) + " 集提示词", ""];
+    ep.shots.forEach(function (s, i) {
+      out.push("E" + (S.activeEp + 1) + "-" + String(i + 1).padStart(2, "0") + " [" + s.size + "/" + s.move + "/" + s.dur + "s]");
+      out.push(s.pzh || "（空）");
+      out.push("");
+    });
+    copyText(out.join("\n")).then(function () { toast("本集 " + ep.shots.length + " 条提示词已复制"); });
+  });
+
+  // 按剧本生成
+  $("#btn-script").addEventListener("click", function () {
+    var txt = $("#f-script").value.trim();
+    if (!txt) { toast("先在剧本框里粘贴内容"); $("#f-script").focus(); return; }
+    if (S.episodes.length && !armConfirm("script")) return;
+    S.settings = readSettings();
+    var built = buildFromScript(S.settings, txt);
+    if (!built.length) { toast("没解析出内容，检查一下格式"); return; }
+    S.episodes = built;
+    S.activeEp = 0;
+    autoSeeded = false;
+    save(); renderAll();
+    toast("已按剧本生成 " + built.length + " 集 / " + totalShots() + " 镜");
   });
 
   // 导出
