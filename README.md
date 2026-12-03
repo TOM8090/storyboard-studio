@@ -26,7 +26,7 @@ https://tom8090.github.io/storyboard-studio/
 ## 快速开始
 
 ```bash
-git clone https://github.com/<你的用户名>/storyboard-studio.git
+git clone https://github.com/TOM8090/storyboard-studio.git
 cd storyboard-studio
 ```
 
@@ -45,14 +45,14 @@ git init
 git add .
 git commit -m "feat: 分镜工坊 v1"
 git branch -M main
-git remote add origin https://github.com/<你的用户名>/storyboard-studio.git
+git remote add origin https://github.com/TOM8090/storyboard-studio.git
 git push -u origin main
 ```
 
 然后打开仓库 **Settings → Pages**，Source 选择 `Deploy from a branch`，Branch 选 `main` / `/(root)`，保存。约 1 分钟后站点上线：
 
 ```
-https://<你的用户名>.github.io/storyboard-studio/
+https://tom8090.github.io/storyboard-studio/
 ```
 
 ## 目录结构
@@ -88,3 +88,4 @@ storyboard-studio/
 ## License
 
 MIT © 柯杰武
+
