@@ -1,3 +1,86 @@
-# storyboard-studio
+# 分镜工坊 · Storyboard Studio
 
-分镜工坊 · 纯前端 AI 短剧 / 漫剧分镜与提示词生成器
+一个**纯前端、零依赖**的 AI 短剧 / 漫剧分镜与画面提示词生成器。输入剧名、题材、画风、角色与场景，一键把整部剧拆成可执行的分镜表，并直接产出即梦、可灵、Seedance、Midjourney 可用的中英文提示词。
+
+> 单文件应用：`index.html` 双击即用，不需要安装、不需要后端、不需要 API Key。
+
+## 在线演示
+
+部署到 GitHub Pages 后，访问 `https://<你的用户名>.github.io/storyboard-studio/` 即可。
+
+## 功能
+
+- **整剧拆解**：1–12 集 × 4–40 镜，按「开场钩子 → 建置 → 铺垫 → 冲突 → 升级 → 高潮 → 收尾」七段式节拍自动分配镜头
+- **镜头语言**：8 种景别、9 种运镜按节拍加权匹配，单镜头时长可调（高潮压缩、收尾延展）
+- **提示词双轨**：中文（即梦 / 可灵）+ English（Seedance / MJ，含 negative prompt），逐条可编辑、可单独复制
+- **剧集切换**：分集 Tab，统计总镜头数、总时长
+- **全部可改**：画面描述、台词、提示词都能直接改，改完自动存本地
+- **导出四种**：Markdown 分镜表、CSV（Excel 可直开）、JSON 工程（可再导入）、全部提示词一键复制
+- **本地持久化**：`localStorage` 自动保存，关掉浏览器再打开工程还在
+- **明暗主题**、响应式布局（手机可用）、`Ctrl/Cmd + Enter` 快速生成
+
+## 快速开始
+
+```bash
+git clone https://github.com/<你的用户名>/storyboard-studio.git
+cd storyboard-studio
+```
+
+直接双击 `index.html`，或起一个本地静态服务：
+
+```bash
+python -m http.server 8080
+# 打开 http://localhost:8080
+```
+
+## 部署到 GitHub Pages
+
+```bash
+cd storyboard-studio
+git init
+git add .
+git commit -m "feat: 分镜工坊 v1"
+git branch -M main
+git remote add origin https://github.com/<你的用户名>/storyboard-studio.git
+git push -u origin main
+```
+
+然后打开仓库 **Settings → Pages**，Source 选择 `Deploy from a branch`，Branch 选 `main` / `/(root)`，保存。约 1 分钟后站点上线：
+
+```
+https://<你的用户名>.github.io/storyboard-studio/
+```
+
+## 目录结构
+
+```
+storyboard-studio/
+├── index.html    # 全部代码（UI + 生成算法 + 导出），单文件自包含
+├── README.md
+└── LICENSE
+```
+
+## 技术要点
+
+- **零依赖**：原生 JS + CSS 变量主题，无框架、无构建、无 CDN 依赖，断网可用
+- **确定性生成**：以 `剧名|题材|集|镜|版本` 做 FNV-1a 哈希取词，同一配置每次生成结果一致，可复现；「换一条」只递增该镜头的 salt
+- **数据结构**：`{ settings, episodes: [{ shots: [{ beat, size, move, dur, desc, line, pzh, pen, v }] }] }`，导出 JSON 即完整工程
+- **导出链路**：Markdown / CSV（带 BOM，Excel 中文不乱码）/ JSON，全部基于浏览器 Blob 下载，无服务端
+- **提示词工程**：中文提示词走「画风 + 画幅 + 景别 + 运镜 + 画面 + 场景 + 光影 + 一致性约束」，英文提示词补齐风格、光影、情绪与 negative prompt
+
+## 已知限制
+
+- 生成的是**分镜脚本与提示词**，不直接出图；画面需在即梦 / 可灵 / Seedance 中按提示词生成
+- 英文提示词使用角色级描述（the protagonist / two characters），不逐字翻译中文人名
+- 数据存在浏览器本地，换设备 / 清缓存会丢，重要工程请导出 JSON 备份
+
+## 可扩展方向
+
+- 接入 Seedance / 即梦 API，分镜表直接批量出图、出视频
+- 增加「按剧本原文自动切分镜」：粘贴剧本 → 解析场景标题与台词
+- 增加分镜缩略图墙与拖拽排序
+- 支持导出剪映草稿结构，直接进剪辑
+
+## License
+
+MIT © 柯杰武

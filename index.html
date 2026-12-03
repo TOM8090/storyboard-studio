@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分镜工坊 · Storyboard Studio</title>
+<meta name="description" content="纯前端 AI 短剧 / 漫剧分镜与画面提示词生成器：按题材、画风、角色与场景，一键拆解整集镜头表，导出即梦 / Seedance 可用的中英文提示词。">
+<style>
+* { box-sizing: border-box; }
+:root {
+  --bg: #0a0c11;
+  --bg-2: #0e1118;
+  --card: #12161f;
+  --card-2: #171d28;
+  --field: #0d1119;
+  --border: #232c3b;
+  --border-soft: #1a2230;
+  --text: #e9edf4;
+  --muted: #8b95a7;
+  --dim: #5d6779;
+  --accent: #4fd1c5;
+  --accent-soft: rgba(79, 209, 197, .12);
+  --accent-2: #f2b84b;
+  --shadow: 0 18px 40px rgba(0, 0, 0, .45);
+}
+body.light {
+  --bg: #f3f5f9;
+  --bg-2: #ffffff;
+  --card: #ffffff;
+  --card-2: #f7f9fc;
+  --field: #f7f9fc;
+  --border: #dfe5ef;
+  --border-soft: #e9eef6;
+  --text: #172033;
+  --muted: #66748c;
+  --dim: #8d9aae;
+  --accent: #0e9488;
+  --accent-soft: rgba(14, 148, 136, .1);
+  --accent-2: #b47500;
+  --shadow: 0 12px 30px rgba(23, 32, 51, .08);
+}
+html, body { margin: 0; padding: 0; }
+body {
+  background:
+    radial-gradient(1100px 600px at 85% -10%, rgba(79, 209, 197, .07), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(242, 184, 75, .05), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== 顶部 ===== */
+header {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 24px;
+  background: rgba(10, 12, 17, .8);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-soft);
+}
+body.light header { background: rgba(255, 255, 255, .86); }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 {
+  margin: 0; font-size: 19px; letter-spacing: .5px; font-weight: 700;
+}
+.brand span { font-size: 11px; color: var(--dim); letter-spacing: 1.5px; text-transform: uppercase; }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.chip {
+  padding: 4px 11px; border-radius: 999px; font-size: 12px;
+  color: var(--muted); border: 1px solid var(--border); background: var(--card);
+  white-space: nowrap;
+}
+.chip b { color: var(--text); font-weight: 600; margin-left: 4px; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  font-size: 15px; display: grid; place-items: center;
+  transition: .18s;
+}
+.icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ===== 主体 ===== */
+main {
+  display: grid;
+  grid-template-columns: 316px minmax(0, 1fr);
+  gap: 22px;
+  padding: 22px 24px 60px;
+  max-width: 1400px; margin: 0 auto;
+  align-items: start;
+}
+aside {
+  position: sticky; top: 78px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+aside::-webkit-scrollbar { width: 6px; }
+aside::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.panel-title {
+  font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--dim); margin: 0 0 14px; font-weight: 600;
+}
+.field { margin-bottom: 12px; }
+.field > label {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 12px; color: var(--muted); margin-bottom: 5px;
+}
+.field .hint { font-size: 10px; color: var(--dim); font-weight: 400; }
+input, select, textarea {
+  width: 100%; font: inherit; font-size: 13px;
+  color: var(--text); background: var(--field);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; outline: none;
+  transition: border-color .16s, box-shadow .16s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+select {
+  appearance: none; cursor: pointer; padding-right: 30px;
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 12 12%27%3E%3Cpath d=%27M2.5 4.5 6 8 9.5 4.5%27 fill=%27none%27 stroke=%27%238b95a7%27 stroke-width=%271.4%27/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 12px;
+}
+textarea { resize: vertical; min-height: 44px; line-height: 1.55; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row .field { margin-bottom: 12px; }
+
+.primary {
+  width: 100%; margin-top: 4px; padding: 11px;
+  font-size: 14px; font-weight: 600; letter-spacing: .5px;
+  color: #04120f; cursor: pointer;
+  background: linear-gradient(135deg, #6fe3d6, #3fbdb1);
+  border: none; border-radius: 9px;
+  transition: .18s;
+}
+body.light .primary { color: #fff; }
+.primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.primary:active { transform: translateY(0); }
+
+.divider { height: 1px; background: var(--border-soft); margin: 16px 0 14px; }
+.sec-label {
+  font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase;
+  color: var(--dim); margin-bottom: 10px; font-weight: 600;
+}
+.export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ghost {
+  padding: 8px 6px; font-size: 12px; cursor: pointer;
+  color: var(--muted); background: var(--card-2);
+  border: 1px solid var(--border); border-radius: 8px;
+  transition: .16s; font-family: inherit;
+}
+.ghost:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.ghost.wide { grid-column: 1 / -1; }
+
+/* ===== 右侧舞台 ===== */
+.stage { min-width: 0; }
+.tabs {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 14px; padding-bottom: 2px;
+}
+.tab {
+  padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  font-size: 12.5px; font-family: inherit;
+  color: var(--muted); background: var(--card);
+  border: 1px solid var(--border);
+  transition: .16s;
+}
+.tab:hover { color: var(--text); }
+.tab.on {
+  color: var(--accent); border-color: var(--accent);
+  background: var(--accent-soft); font-weight: 600;
+}
+.ep-head {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.ep-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.ep-head .sub { font-size: 12px; color: var(--dim); }
+
+.list { display: flex; flex-direction: column; gap: 12px; }
+
+.shot {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  transition: border-color .18s, box-shadow .18s;
+}
+.shot:hover { border-color: var(--border); border-left-color: var(--accent); box-shadow: var(--shadow); }
+.shot-head {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.no {
+  font-family: "SF Mono", Consolas, monospace; font-size: 12px;
+  color: var(--accent); font-weight: 600; letter-spacing: .6px;
+}
+.tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 5px;
+  color: var(--muted); background: var(--card-2);
+  border: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+.tag.dur { color: var(--accent-2); }
+.spacer { flex: 1; }
+.mini {
+  font-size: 11.5px; padding: 3px 10px; cursor: pointer;
+  color: var(--muted); background: transparent;
+  border: 1px solid var(--border); border-radius: 6px;
+  font-family: inherit; transition: .16s;
+}
+.mini:hover { color: var(--accent); border-color: var(--accent); }
+
+.shot textarea.desc {
+  background: transparent; border: none; border-radius: 0;
+  padding: 0; font-size: 13.5px; color: var(--text);
+  resize: none; overflow: hidden; min-height: 24px;
+}
+.shot textarea.desc:focus { box-shadow: none; background: var(--card-2); padding: 6px 9px; border-radius: 7px; }
+.line-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.line-row .lb { font-size: 11px; color: var(--dim); white-space: nowrap; }
+.shot input.line {
+  background: transparent; border: none; padding: 0;
+  font-size: 13px; color: var(--accent-2);
+}
+.shot input.line:focus { box-shadow: none; background: var(--card-2); padding: 5px 9px; border-radius: 7px; }
+
+details.prompt { margin-top: 10px; border-top: 1px dashed var(--border-soft); padding-top: 8px; }
+details.prompt summary {
+  cursor: pointer; font-size: 11.5px; color: var(--dim);
+  list-style: none; letter-spacing: .3px;
+  transition: color .16s;
+}
+details.prompt summary:hover { color: var(--accent); }
+details.prompt summary::-webkit-details-marker { display: none; }
+details.prompt summary::before { content: "▸ "; font-size: 10px; }
+details.prompt[open] summary::before { content: "▾ "; }
+.p-body { padding-top: 8px; }
+.p-label {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; color: var(--dim); margin: 8px 0 4px;
+}
+.p-label button {
+  font-size: 11px; padding: 2px 8px; cursor: pointer; font-family: inherit;
+  color: var(--dim); background: transparent; border: 1px solid var(--border);
+  border-radius: 5px; transition: .16s;
+}
+.p-label button:hover { color: var(--accent); border-color: var(--accent); }
+.p-body textarea {
+  font-size: 12px; line-height: 1.62; color: var(--muted);
+  background: var(--field); resize: vertical; min-height: 62px;
+}
+
+.empty {
+  border: 1px dashed var(--border); border-radius: 14px;
+  padding: 60px 20px; text-align: center; color: var(--muted);
+}
+.empty strong { display: block; font-size: 15px; color: var(--text); margin-bottom: 6px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px);
+  background: var(--card-2); color: var(--text);
+  border: 1px solid var(--accent); border-radius: 9px;
+  padding: 9px 18px; font-size: 13px;
+  box-shadow: var(--shadow); opacity: 0; pointer-events: none;
+  transition: .25s; z-index: 50;
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; padding: 16px 14px 50px; }
+  aside { position: static; max-height: none; }
+  header { padding: 12px 14px; }
+  .stats { width: 100%; margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>分镜工坊</h1>
+    <span>Storyboard Studio</span>
+  </div>
+  <button class="icon-btn" id="btn-theme" title="切换明暗主题">◐</button>
+  <div class="stats" id="stats"></div>
+</header>
+
+<main>
+  <!-- ===== 设置面板 ===== -->
+  <aside>
+    <div class="panel-title">项目设置</div>
+
+    <div class="field">
+      <label>剧名</label>
+      <input id="f-title" maxlength="30" placeholder="雨夜来客">
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>题材</label>
+        <select id="f-genre"></select>
+      </div>
+      <div class="field">
+        <label>画风</label>
+        <select id="f-style"></select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>画幅</label>
+        <select id="f-ratio">
+          <option value="9:16">9:16 竖屏</option>
+          <option value="16:9">16:9 横屏</option>
+          <option value="1:1">1:1 方形</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>单镜头</label>
+        <select id="f-dur">
+          <option value="3">3 秒</option>
+          <option value="4">4 秒</option>
+          <option value="5">5 秒</option>
+          <option value="6">6 秒</option>
+          <option value="8">8 秒</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>集数</label>
+        <input id="f-eps" type="number" min="1" max="12" step="1">
+      </div>
+      <div class="field">
+        <label>每集镜头</label>
+        <input id="f-spp" type="number" min="4" max="40" step="1">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>角色 <span class="hint">名字-人设，用 ; 分隔</span></label>
+      <textarea id="f-cast" rows="2" placeholder="林晚-28岁女设计师，长卷发;陈砚-32岁建筑师，深灰西装"></textarea>
+    </div>
+
+    <div class="field">
+      <label>场景 <span class="hint">用 ，或 、 分隔</span></label>
+      <textarea id="f-scenes" rows="2" placeholder="老公寓客厅，天台，24小时便利店"></textarea>
+    </div>
+
+    <button class="primary" id="btn-gen">生成分镜</button>
+
+    <div class="divider"></div>
+    <div class="sec-label">导出 / 导入</div>
+    <div class="export-grid">
+      <button class="ghost" data-export="md">导出分镜表 .md</button>
+      <button class="ghost" data-export="csv">导出表格 .csv</button>
+      <button class="ghost" data-export="json">导出工程 .json</button>
+      <button class="ghost" id="btn-import">导入 .json</button>
+      <button class="ghost wide" data-export="copy">复制全部提示词</button>
+    </div>
+    <input type="file" id="file-input" accept=".json,application/json" style="display:none">
+  </aside>
+
+  <!-- ===== 分镜舞台 ===== -->
+  <section class="stage">
+    <div class="tabs" id="tabs"></div>
+    <div class="ep-head" id="ep-head"></div>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   分镜工坊 · 纯前端分镜与提示词生成器
+   零依赖 / 原生 JS / 数据存 localStorage
+   ========================================================= */
+
+/* ---------- 词库 ---------- */
+
+var STYLES = {
+  "写实电影感": { zh: "写实电影质感，35mm 胶片颗粒，自然光", en: "photorealistic cinematic photography, 35mm film look, natural lighting" },
+  "国漫二次元": { zh: "国漫二次元画风，干净线稿，赛璐璐上色", en: "Chinese anime style, clean line art, cel shading" },
+  "赛博霓虹": { zh: "赛博朋克霓虹美学，湿润反光，高饱和品红与青色", en: "cyberpunk neon aesthetic, wet reflections, saturated magenta and cyan" },
+  "水墨古风": { zh: "中国水墨画风，宣纸质感，留白构图", en: "Chinese ink painting aesthetic, rice paper texture, negative space composition" },
+  "黏土定格": { zh: "黏土定格动画质感，手工微缩布景", en: "claymation stop-motion texture, handmade miniature set" },
+  "日系清透": { zh: "日系清透画风，低对比柔光", en: "Japanese soft-focus aesthetic, low contrast, gentle light" }
+};
+
+var SIZES = {
+  "大远景": "extreme wide shot",
+  "远景": "wide shot",
+  "全景": "full shot",
+  "中景": "medium shot",
+  "中近景": "medium close-up",
+  "近景": "close shot",
+  "特写": "close-up",
+  "大特写": "extreme close-up"
+};
+
+var MOVES = {
+  "固定镜头": "static frame",
+  "缓推": "slow push-in",
+  "缓拉": "slow pull-out",
+  "横移": "lateral tracking",
+  "跟拍": "follow shot",
+  "手持微晃": "handheld camera",
+  "升降": "crane movement",
+  "环绕": "orbiting camera",
+  "特写推": "push into close-up"
+};
+
+var SIZE_BY_BEAT = {
+  "开场钩子": ["大远景", "远景", "全景"],
+  "建置": ["全景", "中景", "远景"],
+  "铺垫": ["中景", "中近景", "全景"],
+  "冲突": ["中近景", "近景", "中景"],
+  "升级": ["近景", "中近景", "特写"],
+  "高潮": ["特写", "大特写", "近景"],
+  "收尾": ["远景", "大远景", "中景"]
+};
+
+var MOVE_BY_BEAT = {
+  "开场钩子": ["固定镜头", "缓推", "升降"],
+  "建置": ["缓推", "横移", "跟拍"],
+  "铺垫": ["固定镜头", "横移", "缓推"],
+  "冲突": ["手持微晃", "跟拍", "缓推"],
+  "升级": ["手持微晃", "缓推", "环绕"],
+  "高潮": ["缓推", "固定镜头", "手持微晃"],
+  "收尾": ["缓拉", "升降", "固定镜头"]
+};
+
+var ACTIONS = {
+  "开场钩子": [
+    { zh: "镜头贴着{s1}的外立面缓慢向下，霓虹在水痕里散成一片", en: "camera glides slowly down the facade, neon scattered into rain-streaked colors" },
+    { zh: "空荡的{s1}里只有一盏灯亮着，尘埃在光柱里浮动", en: "an empty interior at night, one lamp burning, dust floating in the light beam" },
+    { zh: "一只手推开{s1}的门，冷风把门内的纸页掀起来", en: "a hand pushes a door open, cold wind lifting loose papers inside" },
+    { zh: "雨落在{s2}外的地面上，涟漪一圈圈散开", en: "rain falls on wet pavement, ripples spreading in circles" },
+    { zh: "一只手机在桌面上震动，屏幕亮起，没有人接", en: "a phone vibrates on the table, screen lighting up, no one answers it" }
+  ],
+  "建置": [
+    { zh: "{lead}背对镜头站在{s1}的窗前，肩线绷得很紧", en: "the protagonist stands with their back to camera by the window, shoulders tense" },
+    { zh: "{lead}低头整理手里的东西，动作停顿了一拍", en: "the protagonist looks down sorting something in their hands, pausing mid-motion" },
+    { zh: "{lead}穿过{s1}，身后的人流被虚化成一片色块", en: "the protagonist walks through a crowd, people dissolving into blurred blocks of color" },
+    { zh: "{lead}坐在{s1}的角落，只占了画面很小的一块", en: "the protagonist sits in a corner of the room, small within the wide frame" },
+    { zh: "{lead}推门进来，身上的雨气还没散", en: "the protagonist steps in from outside, still wet from the rain" }
+  ],
+  "铺垫": [
+    { zh: "两人隔着桌子对坐，谁都没有先开口", en: "two characters sit across a table, neither speaking first" },
+    { zh: "{lead}把杯子放下，指尖在桌沿敲了两下", en: "the protagonist sets down a cup, fingertips tapping the table edge twice" },
+    { zh: "{lead}抬眼看向{s2}的方向，眼神有一瞬的松动", en: "the protagonist glances toward the other side of the room, expression softening for a beat" },
+    { zh: "{other}在前景虚焦走过，{lead}的视线跟了一下", en: "another character walks past in soft-focus foreground, the protagonist tracking them with a glance" },
+    { zh: "桌面上摊着几张照片，{lead}的手停在半空", en: "photos spread across the table, the protagonist's hand frozen mid-air" }
+  ],
+  "冲突": [
+    { zh: "{other}上前一步，语气压得很低，{lead}没有退", en: "the other character steps closer, speaking low, the protagonist refusing to back away" },
+    { zh: "两人在狭窄的过道里僵持，影子被灯拉得很长", en: "two characters face off in a narrow corridor, long shadows stretched by a single light" },
+    { zh: "{lead}猛地转身，衣角扫过画面边缘", en: "the protagonist turns sharply, the edge of a coat sweeping past the frame" },
+    { zh: "{other}把杯子重重放下，水花溅出来", en: "the other character slams a cup down, water splashing out" },
+    { zh: "{lead}的手攥紧又松开，指节发白", en: "the protagonist's hand clenches and releases, knuckles white" }
+  ],
+  "升级": [
+    { zh: "{lead}的手在发抖，还是没有松开", en: "the protagonist's hand trembles but does not let go" },
+    { zh: "{other}把东西摔在桌上，画面轻微一震", en: "the other character throws something onto the table, the frame jolting slightly" },
+    { zh: "门外传来脚步声，两人同时噤声", en: "footsteps approach outside the door, both characters going silent at once" },
+    { zh: "{lead}退到墙边，背后是{s2}方向透进来的光", en: "the protagonist backs against the wall, backlit from the doorway" },
+    { zh: "镜头贴近{other}的脸，呼吸声压过了环境音", en: "camera pushes close to a face, breathing louder than the room tone" }
+  ],
+  "高潮": [
+    { zh: "{lead}的眼睛里映着{s2}方向的光，泪没有落下来", en: "light reflected in the protagonist's eyes, tears held back" },
+    { zh: "{lead}终于开口，声音很轻", en: "the protagonist finally speaks, barely above a whisper" },
+    { zh: "一只手伸过来，停在半空", en: "a hand reaches out and stops mid-air" },
+    { zh: "{lead}和{other}在极近的距离对视，谁都没有眨眼", en: "two faces in extreme proximity, neither blinking" },
+    { zh: "{lead}把那样东西推回桌面，动作很稳", en: "the protagonist pushes an object back across the table, steady and deliberate" }
+  ],
+  "收尾": [
+    { zh: "{lead}一个人留在{s1}，灯一盏接一盏熄掉", en: "the protagonist alone in the room as the lights go out one by one" },
+    { zh: "镜头慢慢拉远，{s1}缩成夜色里一个亮着的方块", en: "camera pulls back until the room becomes a single lit square in the dark" },
+    { zh: "雨停了，{lead}的影子落在地上，很长", en: "the rain stops, the protagonist's shadow long across the ground" },
+    { zh: "桌上的杯子还留着半杯水，人已经不在了", en: "a half-full cup left on the table, the seat empty" },
+    { zh: "门关上的声音，画面切黑", en: "the sound of a door closing, cut to black" }
+  ]
+};
+
+var GENRES = {
+  "都市情感": {
+    scenesZh: ["老公寓客厅", "24小时便利店", "城市天台", "深夜写字楼"],
+    scenesEn: ["an old apartment living room", "a 24-hour convenience store", "a rooftop above the city", "an empty office at midnight"],
+    light: ["冷暖对比的城市霓虹", "窗光斜切过墙面", "路灯下潮湿的反光"],
+    lightEn: "cold and warm contrasting city night light, window light slashing across the wall, wet reflections under street lamps",
+    moodEn: "restrained urban melancholy, intimate distance",
+    tone: "克制的疏离感",
+    lines: ["「你到底想怎么样？」", "「我没想过会变成这样。」", "「别走。」", "「我们回不去了。」", "「再给我一次机会。」"]
+  },
+  "古装权谋": {
+    scenesZh: ["烛火摇曳的内殿", "回廊", "月下庭院", "堆满卷宗的书房"],
+    scenesEn: ["a candlelit inner hall", "a wooden corridor of a manor", "a courtyard under moonlight", "a study piled with scrolls"],
+    light: ["烛火与窗棂投下的硬光", "月光下的冷调轮廓", "殿内顶光的明暗分割"],
+    lightEn: "hard candlelight and window lattice shadows, cold moonlight rim light, strong top-light dividing the hall",
+    moodEn: "tense court intrigue, oppressive stillness",
+    tone: "压着声的权谋",
+    lines: ["「这盘棋，你从一开始就下错了。」", "「臣，不敢。」", "「你要的是天下，我要的是活路。」", "「今夜过后，再无退路。」", "「殿下，收手吧。」"]
+  },
+  "玄幻修真": {
+    scenesZh: ["云海之上的山巅", "古老石坛", "雾中竹林", "刻满符文的洞窟"],
+    scenesEn: ["a mountain peak above a sea of clouds", "an ancient stone altar", "a bamboo forest in mist", "a cave carved with glowing runes"],
+    light: ["灵光雾气与逆光轮廓", "云海之上的金光", "洞窟里的幽蓝符光"],
+    lightEn: "glowing spiritual mist and rim light, golden light above a sea of clouds, eerie blue rune glow inside a cave",
+    moodEn: "epic mythic scale, ethereal energy",
+    tone: "孤绝的仙气",
+    lines: ["「你身上有我要的东西。」", "「这一剑，我练了十年。」", "「天道不公，我便逆了它。」", "「师门恩情，今日尽还。」", "「你还敢再来？」"]
+  },
+  "悬疑推理": {
+    scenesZh: ["雨夜现场", "昏暗审讯室", "狭窄楼梯间", "空置公寓"],
+    scenesEn: ["a rain-soaked crime scene", "a dim interrogation room", "a narrow stairwell", "an empty apartment at night"],
+    light: ["冷蓝低照度", "雨夜玻璃上的反光", "单侧光源切出大块阴影"],
+    lightEn: "cold blue low-key light, rain reflections on glass, hard single-source shadows cutting the room",
+    moodEn: "suspenseful, uneasy quiet",
+    tone: "冷到发紧的悬念",
+    lines: ["「现场少了一个人。」", "「你在撒谎。」", "「时间对不上。」", "「凶手就在这间屋子里。」", "「别回头。」"]
+  },
+  "校园青春": {
+    scenesZh: ["午后教室", "学校走廊", "夕阳下的操场", "图书馆书架间"],
+    scenesEn: ["a classroom in afternoon sun", "a school corridor", "a playground at golden hour", "between the library shelves"],
+    light: ["午后暖阳与树影", "走廊尽头的逆光", "傍晚的金色侧光"],
+    lightEn: "warm afternoon sunlight and leaf shadows, backlight at the end of a corridor, golden side light at dusk",
+    moodEn: "bright nostalgia, unspoken first love",
+    tone: "明亮又酸涩",
+    lines: ["「你为什么不回我消息？」", "「毕业以后，还会联系吗？」", "「这次我不想再让了。」", "「我们好像都变了。」", "「明天见。」"]
+  },
+  "科幻未来": {
+    scenesZh: ["霓虹控制室", "无菌实验室", "废弃地铁隧道", "城市上空的观测台"],
+    scenesEn: ["a neon-lit control room", "a sterile laboratory", "an abandoned metro tunnel", "an observation deck above the city"],
+    light: ["霓虹与雾气中的体积光", "无菌冷白顶光", "屏幕蓝光映在脸上"],
+    lightEn: "volumetric light through neon haze, sterile cold white top light, screen glow on faces",
+    moodEn: "clinical futurism, quiet dread",
+    tone: "冷硬的未来感",
+    lines: ["「系统不会说谎，人会。」", "「还剩四十七分钟。」", "「你不是人类，对吗？」", "「数据删不掉的。」", "「启动协议。」"]
+  }
+};
+
+var BEATS = ["开场钩子", "建置", "铺垫", "冲突", "升级", "高潮", "收尾"];
+
+/* ---------- 工具函数 ---------- */
+
+function hash(str) {
+  var h = 2166136261;
+  for (var i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = (h * 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+function pick(arr, seed) {
+  return arr[Math.abs(seed) % arr.length];
+}
+function clamp(n, a, b) {
+  n = parseInt(n, 10);
+  if (isNaN(n)) n = a;
+  return Math.min(b, Math.max(a, n));
+}
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function splitList(s) {
+  return String(s || "").split(/[,，、;；\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+}
+function parseCast(s) {
+  var items = String(s || "").split(/[;；\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+  var out = [];
+  items.forEach(function (item) {
+    var name = item.split(/[-—]/)[0].trim();
+    if (name) out.push({ name: name, full: item });
+  });
+  return out;
+}
+function fmtTime(sec) {
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m + "分" + String(s).padStart(2, "0") + "秒";
+}
+
+/* ---------- 状态 ---------- */
+
+var LS_KEY = "storyboard-studio-v1";
+var S = {
+  settings: {
+    title: "雨夜来客",
+    genre: "都市情感",
+    style: "写实电影感",
+    ratio: "9:16",
+    dur: 5,
+    episodes: 3,
+    spp: 10,
+    cast: "林晚-28岁女设计师，长卷发;陈砚-32岁建筑师，深灰西装",
+    scenes: "老公寓客厅，24小时便利店，城市天台",
+    theme: "dark"
+  },
+  episodes: [],
+  activeEp: 0
+};
+var autoSeeded = false;
+
+/* ---------- 生成 ---------- */
+
+function beatOf(p) {
+  if (p < 0.10) return "开场钩子";
+  if (p < 0.30) return "建置";
+  if (p < 0.50) return "铺垫";
+  if (p < 0.65) return "冲突";
+  if (p < 0.80) return "升级";
+  if (p < 0.92) return "高潮";
+  return "收尾";
+}
+
+function ratioParts(r) {
+  if (r === "16:9") return { zh: "16:9 横构图", en: "16:9 widescreen cinematic framing" };
+  if (r === "1:1") return { zh: "1:1 方构图", en: "1:1 square framing" };
+  return { zh: "9:16 竖构图", en: "9:16 vertical composition" };
+}
+
+function makeShot(cfg, genre, beat, ep, idx, salt, ctx) {
+  ctx = ctx || {};
+  var seed = hash(cfg.title + "|" + cfg.genre + "|" + ep + "|" + idx + "|" + salt);
+  var size = pick(SIZE_BY_BEAT[beat], seed);
+  var move = pick(MOVE_BY_BEAT[beat], seed >>> 3);
+
+  // 动作去重：与上一个镜头同一条则顺延
+  var actList = ACTIONS[beat];
+  var actIdx = (seed >>> 5) % actList.length;
+  if (ctx.prevAct === actIdx && actList.length > 1) actIdx = (actIdx + 1) % actList.length;
+  var act = actList[actIdx];
+
+  var cast = parseCast(cfg.cast);
+  var lead = cast[0] ? cast[0].name : "主角";
+  var other = cast[1] ? cast[1].name : "对手";
+
+  var userScenes = splitList(cfg.scenes);
+  var scenes = userScenes.length ? userScenes : genre.scenesZh;
+  // 场景按段落聚合：连续几个镜头留在同一场景里
+  var si = ctx.sceneIdx != null ? ctx.sceneIdx % scenes.length : (seed >>> 7) % scenes.length;
+  var s1 = scenes[si];
+  var s2 = scenes[(si + 1) % scenes.length];
+
+  var desc = act.zh
+    .replace(/\{lead\}/g, lead)
+    .replace(/\{other\}/g, other)
+    .replace(/\{s1\}/g, s1)
+    .replace(/\{s2\}/g, s2);
+
+  var actionEn = act.en
+    .replace(/\{lead\}/g, "")
+    .replace(/\{other\}/g, "");
+
+  var light = pick(genre.light, seed >>> 9);
+  var ratio = ratioParts(cfg.ratio);
+  var style = STYLES[cfg.style] || STYLES["写实电影感"];
+  var sceneEn = genre.scenesEn[si % genre.scenesEn.length];
+
+  var dur = cfg.dur;
+  if (beat === "高潮") dur = Math.max(2, cfg.dur - 1);
+  if (beat === "收尾") dur = cfg.dur + 1;
+
+  // 台词按序轮转，避免同一集里重复
+  var line = "";
+  var lineIdx = -1;
+  if (beat === "铺垫" || beat === "冲突" || beat === "升级" || beat === "高潮") {
+    if ((idx + ep + (seed % 2)) % 3 !== 0) {
+      lineIdx = (ctx.lineSeq || 0) % genre.lines.length;
+      line = genre.lines[lineIdx];
+    }
+  }
+
+  var pzh = style.zh + "，" + ratio.zh + "，" + size + "，" + move + "。画面内容：" + desc +
+    "。场景：" + s1 + "。光影：" + light + "，" + genre.tone +
+    "。要求：电影级质感，人物五官稳定、服装与场景连续，无文字水印，细节丰富。";
+
+  var pen = "cinematic film still, " + style.en + ", " + SIZES[size] + ", " + MOVES[move] +
+    ". " + actionEn + ". Location: " + sceneEn + ". Lighting: " + genre.lightEn +
+    ". Mood: " + genre.moodEn + ". " + ratio.en +
+    ". Ultra detailed, natural skin texture, 35mm film grain, shallow depth of field" +
+    ". --no text, watermark, logo, extra fingers, deformed hands, distorted face, low quality, jpeg artifacts";
+
+  return {
+    beat: beat, size: size, move: move, dur: dur,
+    desc: desc, line: line, pzh: pzh, pen: pen, v: salt || 0,
+    actIdx: actIdx, lineIdx: lineIdx, sceneIdx: si
+  };
+}
+
+function buildEpisodes(cfg) {
+  var genre = GENRES[cfg.genre] || GENRES["都市情感"];
+  var eps = [];
+  var seg = Math.max(2, Math.ceil(cfg.spp / 3)); // 每 3 段场景
+  for (var e = 1; e <= cfg.episodes; e++) {
+    var shots = [];
+    var ctx = { prevAct: -1, lineSeq: 0, sceneIdx: 0 };
+    for (var i = 0; i < cfg.spp; i++) {
+      var p = cfg.spp === 1 ? 0 : i / (cfg.spp - 1);
+      ctx.sceneIdx = Math.floor(i / seg);
+      var shot = makeShot(cfg, genre, beatOf(p), e, i, 0, ctx);
+      if (shot.lineIdx >= 0) ctx.lineSeq++;
+      ctx.prevAct = shot.actIdx;
+      shots.push(shot);
+    }
+    eps.push({ shots: shots });
+  }
+  return eps;
+}
+
+/* ---------- 读配置 ---------- */
+
+function readSettings() {
+  return {
+    title: ($("#f-title").value || "未命名短剧").trim(),
+    genre: $("#f-genre").value,
+    style: $("#f-style").value,
+    ratio: $("#f-ratio").value,
+    dur: parseInt($("#f-dur").value, 10),
+    episodes: clamp($("#f-eps").value, 1, 12),
+    spp: clamp($("#f-spp").value, 4, 40),
+    cast: $("#f-cast").value,
+    scenes: $("#f-scenes").value,
+    theme: S.settings.theme
+  };
+}
+
+/* ---------- 渲染 ---------- */
+
+function $(sel) { return document.querySelector(sel); }
+
+function totalShots() {
+  return S.episodes.reduce(function (a, e) { return a + e.shots.length; }, 0);
+}
+function totalDur() {
+  return S.episodes.reduce(function (a, e) {
+    return a + e.shots.reduce(function (b, s) { return b + s.dur; }, 0);
+  }, 0);
+}
+
+function renderStats() {
+  var n = totalShots();
+  var t = totalDur();
+  $("#stats").innerHTML =
+    '<span class="chip">共<b>' + S.episodes.length + '</b>集</span>' +
+    '<span class="chip">镜头<b>' + n + '</b></span>' +
+    '<span class="chip">时长<b>' + fmtTime(t) + '</b></span>' +
+    '<span class="chip">画风<b>' + esc(S.settings.style) + '</b></span>';
+}
+
+function renderTabs() {
+  var html = "";
+  S.episodes.forEach(function (ep, i) {
+    html += '<button class="tab' + (i === S.activeEp ? " on" : "") + '" data-ep="' + i + '">第 ' + (i + 1) + ' 集 · ' + ep.shots.length + ' 镜</button>';
+  });
+  $("#tabs").innerHTML = html;
+}
+
+function renderHead() {
+  var ep = S.episodes[S.activeEp];
+  if (!ep) { $("#ep-head").innerHTML = ""; return; }
+  var t = ep.shots.reduce(function (a, s) { return a + s.dur; }, 0);
+  $("#ep-head").innerHTML =
+    '<h2>《' + esc(S.settings.title) + '》第 ' + (S.activeEp + 1) + ' 集</h2>' +
+    '<span class="sub">' + esc(S.settings.genre) + ' · ' + esc(S.settings.style) + ' · ' + esc(S.settings.ratio) + ' · ' +
+    ep.shots.length + ' 镜 · ' + fmtTime(t) + '</span>';
+}
+
+function shotHTML(s, i) {
+  var no = "E" + (S.activeEp + 1) + "-" + String(i + 1).padStart(2, "0");
+  return '' +
+  '<article class="shot" data-i="' + i + '">' +
+    '<div class="shot-head">' +
+      '<span class="no">' + no + '</span>' +
+      '<span class="tag">' + esc(s.size) + '</span>' +
+      '<span class="tag">' + esc(s.move) + '</span>' +
+      '<span class="tag dur">' + s.dur + 's</span>' +
+      '<span class="spacer"></span>' +
+      '<button class="mini" data-act="reroll">换一条</button>' +
+    '</div>' +
+    '<textarea class="desc" rows="1" spellcheck="false">' + esc(s.desc) + '</textarea>' +
+    '<div class="line-row">' +
+      '<span class="lb">台词</span>' +
+      '<input class="line" value="' + esc(s.line) + '" placeholder="无台词">' +
+    '</div>' +
+    '<details class="prompt">' +
+      '<summary>AI 提示词 · 中文 / English</summary>' +
+      '<div class="p-body">' +
+        '<div class="p-label"><span>中文（即梦 / 可灵）</span><button data-copy="pzh">复制</button></div>' +
+        '<textarea class="pzh" rows="3" spellcheck="false">' + esc(s.pzh) + '</textarea>' +
+        '<div class="p-label"><span>English（Seedance / MJ）</span><button data-copy="pen">复制</button></div>' +
+        '<textarea class="pen" rows="3" spellcheck="false">' + esc(s.pen) + '</textarea>' +
+      '</div>' +
+    '</details>' +
+  '</article>';
+}
+
+function renderList() {
+  var ep = S.episodes[S.activeEp];
+  if (!ep) {
+    $("#list").innerHTML = '<div class="empty"><strong>还没有分镜</strong>设置好左侧参数，点击「生成分镜」</div>';
+    return;
+  }
+  $("#list").innerHTML = ep.shots.map(shotHTML).join("");
+  $("#list").querySelectorAll("textarea").forEach(grow);
+}
+
+function grow(el) {
+  if (!el || el.tagName !== "TEXTAREA") return;
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 320) + "px";
+}
+
+function renderAll() {
+  renderStats(); renderTabs(); renderHead(); renderList();
+}
+
+/* ---------- 保存 ---------- */
+
+var saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function () {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ settings: S.settings, episodes: S.episodes, activeEp: S.activeEp }));
+    } catch (e) { /* 容量溢出时忽略 */ }
+  }, 350);
+}
+
+/* ---------- 导出 ---------- */
+
+function toMarkdown() {
+  var cfg = S.settings;
+  var out = [];
+  out.push("# 《" + cfg.title + "》分镜表");
+  out.push("");
+  out.push("> 题材：" + cfg.genre + " ｜ 画风：" + cfg.style + " ｜ 画幅：" + cfg.ratio +
+    " ｜ 共 " + S.episodes.length + " 集 / " + totalShots() + " 镜 / " + fmtTime(totalDur()));
+  out.push("");
+  S.episodes.forEach(function (ep, ei) {
+    out.push("## 第 " + (ei + 1) + " 集");
+    out.push("");
+    ep.shots.forEach(function (s, si) {
+      out.push("### E" + (ei + 1) + "-" + String(si + 1).padStart(2, "0") + " · " + s.size + " · " + s.move + " · " + s.dur + "s");
+      out.push("");
+      out.push("- 画面：" + s.desc);
+      out.push("- 台词：" + (s.line || "—"));
+      out.push("- 提示词（中）：" + s.pzh);
+      out.push("- Prompt (EN)：" + s.pen);
+      out.push("");
+    });
+  });
+  return out.join("\n");
+}
+
+function toCSV() {
+  function q(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+  var rows = [["集", "镜号", "景别", "运镜", "时长(s)", "画面描述", "台词", "提示词(中)", "Prompt(EN)"].map(q).join(",")];
+  S.episodes.forEach(function (ep, ei) {
+    ep.shots.forEach(function (s, si) {
+      rows.push([
+        ei + 1,
+        "E" + (ei + 1) + "-" + String(si + 1).padStart(2, "0"),
+        s.size, s.move, s.dur, s.desc, s.line, s.pzh, s.pen
+      ].map(q).join(","));
+    });
+  });
+  return "\ufeff" + rows.join("\r\n");
+}
+
+function toJSON() {
+  return JSON.stringify({ app: "storyboard-studio", version: 1, settings: S.settings, episodes: S.episodes }, null, 2);
+}
+
+function allPromptsText() {
+  var out = ["# 《" + S.settings.title + "》全部提示词", ""];
+  S.episodes.forEach(function (ep, ei) {
+    out.push("## 第 " + (ei + 1) + " 集");
+    ep.shots.forEach(function (s, si) {
+      out.push("E" + (ei + 1) + "-" + String(si + 1).padStart(2, "0") + " [" + s.size + "/" + s.move + "/" + s.dur + "s]");
+      out.push(s.pzh);
+      out.push("");
+    });
+  });
+  return out.join("\n");
+}
+
+function download(name, text, mime) {
+  var blob = new Blob([text], { type: mime + ";charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+}
+
+function toast(msg) {
+  var el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(el._t);
+  el._t = setTimeout(function () { el.classList.remove("on"); }, 1800);
+}
+
+/* ---------- 交互 ---------- */
+
+function applyTheme() {
+  document.body.classList.toggle("light", S.settings.theme === "light");
+}
+
+function fillSelects() {
+  $("#f-genre").innerHTML = Object.keys(GENRES).map(function (g) {
+    return '<option value="' + g + '">' + g + '</option>';
+  }).join("");
+  $("#f-style").innerHTML = Object.keys(STYLES).map(function (g) {
+    return '<option value="' + g + '">' + g + '</option>';
+  }).join("");
+}
+
+function syncInputs() {
+  $("#f-title").value = S.settings.title;
+  $("#f-genre").value = S.settings.genre;
+  $("#f-style").value = S.settings.style;
+  $("#f-ratio").value = S.settings.ratio;
+  $("#f-dur").value = String(S.settings.dur);
+  $("#f-eps").value = S.settings.episodes;
+  $("#f-spp").value = S.settings.spp;
+  $("#f-cast").value = S.settings.cast;
+  $("#f-scenes").value = S.settings.scenes;
+}
+
+function generate() {
+  S.settings = readSettings();
+  S.episodes = buildEpisodes(S.settings);
+  S.activeEp = 0;
+  save(); renderAll();
+  toast("已生成 " + totalShots() + " 个镜头");
+}
+
+/* ---------- 事件绑定 ---------- */
+
+function boot() {
+  fillSelects();
+
+  var raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch (e) {}
+  if (raw) {
+    try {
+      var data = JSON.parse(raw);
+      if (data && data.settings) {
+        S.settings = Object.assign(S.settings, data.settings);
+        S.episodes = Array.isArray(data.episodes) ? data.episodes : [];
+        S.activeEp = Math.min(Math.max(0, data.activeEp || 0), Math.max(0, S.episodes.length - 1));
+      }
+    } catch (e) {}
+  }
+
+  syncInputs();
+  applyTheme();
+
+  // 首次进入：生成示例分镜
+  if (!S.episodes.length) { S.episodes = buildEpisodes(S.settings); autoSeeded = true; save(); }
+  renderAll();
+
+  $("#btn-gen").addEventListener("click", function () {
+    if (S.episodes.length && !autoSeeded && !confirm("重新生成会覆盖当前所有镜头的手工修改，继续吗？")) return;
+    autoSeeded = false;
+    generate();
+  });
+
+  $("#btn-theme").addEventListener("click", function () {
+    S.settings.theme = S.settings.theme === "light" ? "dark" : "light";
+    applyTheme(); save();
+  });
+
+  // 设置项失焦后同步到状态（不自动重生成）
+  ["#f-title", "#f-genre", "#f-style", "#f-ratio", "#f-dur", "#f-eps", "#f-spp", "#f-cast", "#f-scenes"].forEach(function (id) {
+    $(id).addEventListener("change", function () {
+      var cfg = readSettings();
+      S.settings.genre = cfg.genre;
+      S.settings.style = cfg.style;
+      S.settings.ratio = cfg.ratio;
+      S.settings.dur = cfg.dur;
+      S.settings.title = cfg.title;
+      S.settings.episodes = cfg.episodes;
+      S.settings.spp = cfg.spp;
+      S.settings.cast = cfg.cast;
+      S.settings.scenes = cfg.scenes;
+      save(); renderStats(); renderHead();
+    });
+  });
+
+  // Tab 切换
+  $("#tabs").addEventListener("click", function (e) {
+    var b = e.target.closest(".tab");
+    if (!b) return;
+    S.activeEp = parseInt(b.dataset.ep, 10);
+    save(); renderTabs(); renderHead(); renderList();
+  });
+
+  // 分镜卡片：编辑、换一条、复制
+  $("#list").addEventListener("input", function (e) {
+    var card = e.target.closest(".shot");
+    if (!card) return;
+    var i = parseInt(card.dataset.i, 10);
+    var shot = S.episodes[S.activeEp].shots[i];
+    if (e.target.classList.contains("desc")) shot.desc = e.target.value;
+    else if (e.target.classList.contains("line")) shot.line = e.target.value;
+    else if (e.target.classList.contains("pzh")) shot.pzh = e.target.value;
+    else if (e.target.classList.contains("pen")) shot.pen = e.target.value;
+    grow(e.target);
+    save();
+  });
+
+  $("#list").addEventListener("click", function (e) {
+    var card = e.target.closest(".shot");
+    if (!card) return;
+    var i = parseInt(card.dataset.i, 10);
+    var shot = S.episodes[S.activeEp].shots[i];
+
+    if (e.target.dataset.act === "reroll") {
+      var cfg = readSettings();
+      var genre = GENRES[cfg.genre] || GENRES["都市情感"];
+      var shots = S.episodes[S.activeEp].shots;
+      var ctx = {
+        prevAct: i > 0 ? shots[i - 1].actIdx : -1,
+        lineSeq: shots.slice(0, i).filter(function (s) { return s.lineIdx >= 0; }).length,
+        sceneIdx: shot.sceneIdx
+      };
+      var next = makeShot(cfg, genre, shot.beat, S.activeEp + 1, i, (shot.v || 0) + 1, ctx);
+      S.episodes[S.activeEp].shots[i] = next;
+      card.outerHTML = shotHTML(next, i);
+      $("#list").querySelectorAll("textarea").forEach(grow);
+      save();
+      return;
+    }
+
+    if (e.target.dataset.copy) {
+      var kind = e.target.dataset.copy;
+      var text = kind === "pzh" ? shot.pzh : shot.pen;
+      copyText(text).then(function () { toast(kind === "pzh" ? "中文提示词已复制" : "English prompt copied"); });
+    }
+  });
+
+  // 导出
+  document.querySelectorAll("[data-export]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var kind = btn.dataset.export;
+      var name = S.settings.title.replace(/[\\/:*?"<>|]/g, "_");
+      if (kind === "md") { download(name + "-分镜表.md", toMarkdown(), "text/markdown"); toast("已导出 Markdown"); }
+      if (kind === "csv") { download(name + "-分镜表.csv", toCSV(), "text/csv"); toast("已导出 CSV"); }
+      if (kind === "json") { download(name + "-工程.json", toJSON(), "application/json"); toast("已导出工程 JSON"); }
+      if (kind === "copy") { copyText(allPromptsText()).then(function () { toast("全部提示词已复制"); }); }
+    });
+  });
+
+  // 导入
+  $("#btn-import").addEventListener("click", function () { $("#file-input").click(); });
+  $("#file-input").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (!data || !data.settings || !Array.isArray(data.episodes)) throw new Error("格式不对");
+        S.settings = Object.assign(S.settings, data.settings);
+        S.episodes = data.episodes;
+        S.activeEp = 0;
+        syncInputs(); applyTheme(); save(); renderAll();
+        toast("已导入工程");
+      } catch (err) {
+        alert("导入失败：不是有效的分镜工坊工程文件");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(f, "utf-8");
+  });
+
+  // 展开提示词时重新计算高度
+  document.addEventListener("toggle", function (e) {
+    if (e.target && e.target.tagName === "DETAILS") {
+      e.target.querySelectorAll("textarea").forEach(grow);
+    }
+  }, true);
+
+  // 快捷键：Ctrl+Enter 生成
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      $("#btn-gen").click();
+    }
+  });
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(function () { return fallbackCopy(text); });
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+}
+
+boot();
+</script>
+</body>
+</html>
+
+
+
+
