@@ -6,7 +6,11 @@
 
 ## 在线演示
 
-部署到 GitHub Pages 后，访问 `https://<你的用户名>.github.io/storyboard-studio/` 即可。
+https://tom8090.github.io/storyboard-studio/
+
+## 截图之外的真相
+
+生成的是分镜脚本与可直接粘贴的提示词，不是成片。画面需拿去即梦 / 可灵 / Seedance 按提示词生成。
 
 ## 功能
 
